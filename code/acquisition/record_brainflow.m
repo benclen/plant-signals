@@ -135,6 +135,8 @@ markers = table(zeros(0,1), strings(0,1), 'VariableNames', {'t_stamp', 'key'});
 save(file, 'data', 't_stamp', 'package_num', 'markers', 'meta', '-v7.3');
 mf = matfile(file, 'Writable', true);
 n_saved = 0;
+n_markers_saved = 0;   % markers table is only re-saved when it changes (re-saving
+                       % an object in a v7.3 file leaves dead space each time)
 
 %% Buffers
 buf = zeros(0, n_ch + 2);            % [data, t_stamp, package_num], not yet on disk
@@ -225,7 +227,10 @@ finish();
             n_saved = n_saved + n_new;
             buf = zeros(0, n_ch + 2);
         end
-        mf.markers = markers;
+        if height(markers) > n_markers_saved
+            mf.markers = markers;
+            n_markers_saved = height(markers);
+        end
     end
 
     function update_plot()

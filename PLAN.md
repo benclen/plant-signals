@@ -47,4 +47,6 @@ are actually measuring, and eventually turn them into sound in Ableton.
       (notes/2026-10-25_watering_analysis.md): potential fell ~1 mV below its trend
       3–23 min after watering, slope reversed; single run, no control yet
 - [ ] Sham-watering and no-plant controls; repeat watering
-- [x] Recorder compacts the .mat at the end (174247 was 1.6 GB for 104 min; 30-min test 260 → 4.5 MB)
+- [x] Recorder file bloat fixed: caused by re-saving the markers table every 10 s (dead
+      space in v7.3 files). Now only re-saved when a marker is added, and the file is
+      compacted at the end. 174247 was 1.6 GB for 104 min; now ~16 MB
