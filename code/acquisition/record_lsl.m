@@ -99,9 +99,11 @@ n_saved = 0;
 buf_x = zeros(0, n_ch);    % not yet written to disk
 buf_t = zeros(0, 1);
 n_plot = round(cfg.plot_window_s * fs);
-plot_x = nan(n_plot, n_ch);   % rolling window for the live plot
+plot_x = nan(n_plot, n_ch);   % rolling window for the live plot: raw
+plot_s = nan(n_plot, n_ch);   %   and low-passed
 plot_t = nan(n_plot, 1);
 last_t = NaN;
+lp = live_lowpass(cfg.plot_lowpass_hz, fs);
 
 %% Live plot
 stop_now = false;
@@ -129,11 +131,14 @@ while ~stop_now && toc(t0) < opt.Duration
     if ~isempty(ts)
         x = double(x');  ts = ts(:);
         buf_x = [buf_x; x];   buf_t = [buf_t; ts];   %#ok<AGROW>
+        [xs, lp] = live_lowpass(lp, x);
         n_new = numel(ts);
         if n_new >= n_plot
-            plot_x = x(end-n_plot+1:end, :);  plot_t = ts(end-n_plot+1:end);
+            plot_x = x(end-n_plot+1:end, :);   plot_s = xs(end-n_plot+1:end, :);
+            plot_t = ts(end-n_plot+1:end);
         else
-            plot_x = [plot_x(n_new+1:end, :); x];  plot_t = [plot_t(n_new+1:end); ts];
+            plot_x = [plot_x(n_new+1:end, :); x];   plot_s = [plot_s(n_new+1:end, :); xs];
+            plot_t = [plot_t(n_new+1:end); ts];
         end
         last_t = ts(end);
     end
@@ -182,12 +187,14 @@ finish();
         first = find(~isnan(plot_t), 1);
         if ~isvalid(fig) || isempty(first), return; end
         tt = plot_t - plot_t(first);
+        last_s = (n_plot - round(fs) + 1) : n_plot;   % last second
         for j = 1:numel(chans)
-            y = plot_x(:, chans(j));
-            set(ln(j), 'XData', tt, 'YData', y / 1000);
-            recent = y(max(1, end-round(fs)+1):end);
-            msg = sprintf('ch%d   mean %.2f mV   1-s SD %.1f uV', chans(j), ...
-                          mean(recent, 'omitnan')/1000, std(recent, 'omitnan'));
+            set(ln(j), 'XData', tt, 'YData', plot_s(:, chans(j)) / 1000);
+            recent = plot_x(last_s, chans(j));
+            fast   = recent - plot_s(last_s, chans(j));   % what the low-pass removed
+            msg = sprintf('ch%d  (< %g Hz)   mean %.2f mV   fast noise %.1f uV rms (mostly mains)', ...
+                          chans(j), cfg.plot_lowpass_hz, mean(recent, 'omitnan')/1000, ...
+                          sqrt(mean(fast.^2, 'omitnan')));
             if any(abs(recent) > 0.95 * meta.rail_uv)
                 msg = [msg '   ** RAILED: lower the gain **']; %#ok<AGROW>
                 title(ax(j), msg, 'Color', 'r');

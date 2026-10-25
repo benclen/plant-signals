@@ -37,7 +37,9 @@ end
 %% Board (BrainFlow)
 % Close the OpenBCI GUI's session first: only one program can use the port.
 cfg.board.serial_port = 'COM5';     % Cyton dongle (Device Manager > Ports)
-cfg.board.gain        = 24;         % 1, 2, 4, 6, 8, 12 or 24. Lower it if railed
+cfg.board.gain        = 8;          % 1, 2, 4, 6, 8, 12 or 24 (range +/- 4.5 V / gain:
+                                    % 8 -> +/- 562 mV). Electrode offsets reached
+                                    % ~140 mV in the tissue test, too close to 24's limit
 cfg.board.channels    = 1;          % channels in use; the rest are powered down
 cfg.board.srb2        = true;       % true: channels referenced to SRB2 (bottom SRB pin)
 cfg.board.bias        = true;       % true: channels in use feed the bias drive
@@ -58,6 +60,8 @@ cfg.n_channels  = 8;
 cfg.flush_every_s   = 10;           % write buffered data to disk this often
 cfg.plot_window_s   = 60;           % seconds shown in the live plot
 cfg.plot_channels   = cfg.board.channels;   % which channels to show live
+cfg.plot_lowpass_hz = 5;            % live plot shows the signal low-passed at this
+                                    % (removes mains); the saved data are untouched
 
 %% Quick-look analysis
 cfg.mains_hz      = 50;             % UK mains

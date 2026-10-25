@@ -32,6 +32,8 @@ are actually measuring, and eventually turn them into sound in Ableton.
   recording, not taken from the GUI. Unused channels are powered down.
 - 2026-10-25: For BrainFlow recordings, time = sample number / fs (BrainFlow's
   timestamps jitter); dropped samples come from the Cyton sample counter.
+- 2026-10-25: Default gain 8 (±562 mV): electrode offsets reached ~140 mV in the
+  tissue control, ~70% of gain 24's range. Live plot shows a 5 Hz low-pass (display only).
 - 2026-10-25: Recordings saved as .mat (v7.3, written every 10 s) in `data/raw/<date>/`,
   with a CSV log of settings.
 
@@ -39,6 +41,6 @@ are actually measuring, and eventually turn them into sound in Ableton.
 
 - [x] Project skeleton, recorders, quick-look analysis
 - [x] BrainFlow pipeline tested with the synthetic board
-- [ ] First test with the Cyton (COM5), inputs on a wet sponge: noise floor, drift
-- [ ] Test key-press markers live
+- [x] First test with the Cyton (COM5): wet tissue control (see notes)
+- [x] Key-press markers work live
 - [ ] First pothos recording

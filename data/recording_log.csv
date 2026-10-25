@@ -1,0 +1,2 @@
+start_time,file,label,plant,electrodes,gain,duration_s,fs_measured,n_markers,notes
+2026-10-25 15:46:46,"154646_tissue_test.mat","tissue_test","","N1P gel pad, SRB2 + BIAS ear clips, wet tissue on plate",24,300.1,250.85,6,"control, tap water"

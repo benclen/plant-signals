@@ -57,7 +57,12 @@ for k = 1:numel(channels)
     r.drift_mV_min = p_drift(1);
     r.slow_SD_uV   = std(detrend(x_slow));                   % < ~5 Hz, trend removed
     r.fast_SD_uV   = std(highpass_simple(x, fs, 1));         % > 1 Hz
-    r.mains_uV     = sqrt(bandpower(pxx, f, cfg.mains_hz + [-1 1], 'psd'));
+    % Mains: biggest peak within 3 Hz of cfg.mains_hz. It can sit slightly off
+    % 50 Hz because the board's clock isn't exactly 250 Hz.
+    near = find(abs(f - cfg.mains_hz) <= 3);
+    [~, i_pk] = max(pxx(near));
+    r.mains_hz     = f(near(i_pk));
+    r.mains_uV     = sqrt(bandpower(pxx, f, r.mains_hz + [-1 1], 'psd'));
     r.railed_pct   = 100 * mean(abs(x) > 0.95 * rec.meta.rail_uv);
     rows{k} = struct2table(r);
 
@@ -78,11 +83,11 @@ for k = 1:numel(channels)
     % Spectrum
     subplot(numel(channels), 3, 3*k);
     loglog(f(2:end), pxx(2:end), 'k'); hold on;
-    for h = cfg.mains_hz * (1:floor(fs/2/cfg.mains_hz))
+    for h = r.mains_hz * (1:floor(fs/2/r.mains_hz))
         xline(h, ':r');
     end
     xlabel('frequency (Hz)'); ylabel('\muV^2/Hz'); grid on;
-    title(sprintf('spectrum, mains %.1f \\muV rms', r.mains_uV));
+    title(sprintf('spectrum, mains %.1f \\muV rms at %.2f Hz', r.mains_uV, r.mains_hz));
     xlim([f(2) fs/2]);
 end
 sgtitle(strrep(name, '_', '\_'));

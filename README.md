@@ -55,10 +55,13 @@ PLAN.md                   aims, decisions, status
        'Notes', 'ear clips dry', 'Duration', 600)
    ```
 
-   A live plot opens. Press a key in it to log an event (`t` touch, `w` water,
-   `l` light on, `d` light off, space for anything else). Press Esc or close the window
-   to stop. Data are saved to disk every 10 s. If the plot title says **RAILED**, lower
-   the gain, e.g. `'Gain', 4`.
+   A live plot opens, showing the signal low-passed at 5 Hz so mains doesn't hide slow
+   changes (the saved data are unfiltered). Its title gives the mean and how much fast
+   noise, mostly mains, was filtered out. Press a key in it to log an event (`t` touch,
+   `w` water, `l` light on, `d` light off, space for anything else), ideally as the
+   event starts. Press Esc or close the window to stop. Data are saved to disk every
+   10 s. Default gain is 8 (±562 mV). If the plot title says **RAILED**, lower it,
+   e.g. `'Gain', 4`.
 
    To test without hardware: `record_brainflow('test', 'Synthetic', true, 'Duration', 30)`.
 
