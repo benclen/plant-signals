@@ -28,8 +28,8 @@ function file = record_lsl(label, varargin)
 %
 % Output: data/raw/<yyyy-mm-dd>/<HHMMSS>_<label>.mat, containing
 %   data     samples x channels, microvolts (as sent by the GUI)
-%   t_lsl    LSL timestamp of each sample (sender clock)
-%   markers  table of key-press events: t_lsl, key
+%   t_stamp  LSL timestamp of each sample (sender clock)
+%   markers  table of key-press events: t_stamp, key
 %   meta     struct of settings, stream info and the options above
 % and one line appended to data/recording_log.csv. Load it with load_recording.
 
@@ -43,7 +43,8 @@ p.addParameter('Duration', Inf);
 p.parse(label, varargin{:});
 opt = p.Results;
 
-config;   % creates cfg
+cfg = struct();   % declared here so the config script can fill it (nested functions need this)
+config;
 
 %% Find the stream
 if ~exist('lsl_loadlib', 'file')
@@ -79,6 +80,7 @@ meta.electrodes   = opt.Electrodes;
 meta.gain         = opt.Gain;
 meta.notes        = opt.Notes;
 meta.start_time   = char(start_time, 'yyyy-MM-dd HH:mm:ss');
+meta.source       = 'lsl';
 meta.stream_name  = info.name();
 meta.stream_type  = info.type();
 meta.fs_nominal   = fs;
@@ -87,9 +89,9 @@ meta.rail_uv      = 4.5 / opt.Gain * 1e6;   % ADS1299 input range is +/- Vref/ga
 meta.time_correction_s = NaN;                       % filled in at the end
 
 data    = zeros(0, n_ch);          % created empty in the file, then grown
-t_lsl   = zeros(0, 1);
-markers = table(zeros(0,1), strings(0,1), 'VariableNames', {'t_lsl', 'key'});
-save(file, 'data', 't_lsl', 'markers', 'meta', '-v7.3');
+t_stamp   = zeros(0, 1);
+markers = table(zeros(0,1), strings(0,1), 'VariableNames', {'t_stamp', 'key'});
+save(file, 'data', 't_stamp', 'markers', 'meta', '-v7.3');
 mf = matfile(file, 'Writable', true);
 n_saved = 0;
 
@@ -169,7 +171,7 @@ finish();
         n_new = numel(buf_t);
         if n_new > 0
             mf.data(n_saved+1:n_saved+n_new, 1:n_ch) = buf_x;
-            mf.t_lsl(n_saved+1:n_saved+n_new, 1)     = buf_t;
+            mf.t_stamp(n_saved+1:n_saved+n_new, 1)     = buf_t;
             n_saved = n_saved + n_new;
             buf_x = zeros(0, n_ch);  buf_t = zeros(0, 1);
         end
@@ -205,30 +207,16 @@ finish();
         meta.duration_s  = n_saved / fs;
         meta.n_samples   = n_saved;
         if n_saved > 1
-            tt = mf.t_lsl;
+            tt = mf.t_stamp;
             meta.fs_measured = (n_saved - 1) / (tt(end) - tt(1));
         else
             meta.fs_measured = NaN;
         end
         mf.meta = meta;
-        append_log(cfg.log_file, file, meta, height(markers));
+        append_recording_log(cfg.log_file, file, meta, height(markers));
         if isvalid(fig), delete(fig); end
         fprintf('Saved %.1f s (%d samples, %d markers, measured fs %.2f Hz) to\n  %s\n', ...
                 meta.duration_s, n_saved, height(markers), meta.fs_measured, file);
     end
 end
 
-function append_log(log_file, file, meta, n_markers)
-% One line per recording, so settings can be compared at a glance.
-new_file = ~isfile(log_file);
-fid = fopen(log_file, 'a');
-if new_file
-    fprintf(fid, 'start_time,file,label,plant,electrodes,gain,duration_s,fs_measured,n_markers,notes\n');
-end
-q = @(s) ['"' strrep(char(s), '"', '""') '"'];
-[~, name, ext] = fileparts(file);
-fprintf(fid, '%s,%s,%s,%s,%s,%g,%.1f,%.2f,%d,%s\n', meta.start_time, q([name ext]), ...
-        q(meta.label), q(meta.plant), q(meta.electrodes), meta.gain, meta.duration_s, ...
-        meta.fs_measured, n_markers, q(meta.notes));
-fclose(fid);
-end

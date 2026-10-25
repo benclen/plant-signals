@@ -7,11 +7,10 @@ are actually measuring, and eventually turn them into sound in Ableton.
 
 ## Stages
 
-1. **Get a signal.** GUI → LSL → MATLAB. Check it is plant, not electrode drift or mains.
+1. **Get a signal.** BrainFlow → MATLAB. Check it is plant, not electrode drift or mains.
 2. **Find good settings.** Electrode type and placement, reference/bias, gain, controls.
 3. **Characterise.** Baseline behaviour over hours; responses to touch, light, watering.
-4. **Go direct.** Replace the GUI with BrainFlow (MATLAB or Python).
-5. **Sonify.** Map features to MIDI/OSC for Ableton (likely via Max for Live or OSC).
+4. **Sonify.** Map features to MIDI/OSC for Ableton (likely via Max for Live or OSC).
 
 ## What to expect (background)
 
@@ -26,14 +25,20 @@ are actually measuring, and eventually turn them into sound in Ableton.
 
 ## Decisions
 
-- 2026-10-25: Start with the OpenBCI GUI + LSL into MATLAB; BrainFlow later.
+- 2026-10-25: Record with BrainFlow directly from MATLAB (already installed, raw data,
+  settings in code). GUI only for electrode setup; it must release the port first.
+  `record_lsl.m` kept as a fallback (needs liblsl-Matlab, not installed).
+- 2026-10-25: Gain and channel settings are sent from MATLAB at the start of each
+  recording, not taken from the GUI. Unused channels are powered down.
+- 2026-10-25: For BrainFlow recordings, time = sample number / fs (BrainFlow's
+  timestamps jitter); dropped samples come from the Cyton sample counter.
 - 2026-10-25: Recordings saved as .mat (v7.3, written every 10 s) in `data/raw/<date>/`,
   with a CSV log of settings.
 
 ## Status
 
-- [x] Project skeleton, recorder (`record_lsl.m`), quick-look analysis (`quicklook.m`)
-- [ ] Install liblsl-Matlab
-- [ ] First test: GUI synthetic mode → MATLAB, to check the pipeline
-- [ ] Noise floor: board with inputs shorted / electrodes on a wet sponge
+- [x] Project skeleton, recorders, quick-look analysis
+- [x] BrainFlow pipeline tested with the synthetic board
+- [ ] First test with the Cyton (COM5), inputs on a wet sponge: noise floor, drift
+- [ ] Test key-press markers live
 - [ ] First pothos recording

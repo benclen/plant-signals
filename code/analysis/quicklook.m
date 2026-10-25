@@ -18,16 +18,22 @@ rec = load_recording(file);
 if nargin < 2, channels = cfg.plot_channels; end
 channels = channels(channels <= size(rec.data, 2));
 
-fs = rec.meta.fs_nominal;
+fs = double(rec.meta.fs_nominal);
 [~, name] = fileparts(rec.file);
 fprintf('\n%s\n  %s | %s\n  electrodes: %s\n  notes: %s\n', name, ...
         rec.meta.plant, rec.meta.label, rec.meta.electrodes, rec.meta.notes);
 
-% Timing: gaps in timestamps mean dropped samples (e.g. Bluetooth loss).
-dt = diff(rec.t);
-n_gaps = sum(dt > 1.5 / fs);
-fprintf('  %.1f min, measured fs %.2f Hz, %d timing gaps (longest %.2f s)\n', ...
-        rec.t(end)/60, (numel(rec.t) - 1) / rec.t(end), n_gaps, max([dt; 0]));
+% Dropped samples (e.g. radio loss). BrainFlow recordings have the Cyton's
+% sample counter (0-255); for LSL recordings, look for gaps in the timestamps.
+if isfield(rec, 'package_num') && numel(rec.package_num) > 1
+    step = mod(diff(rec.package_num), 256);
+    fprintf('  %.1f min, %d samples dropped (from the sample counter)\n', ...
+            rec.t(end)/60, sum(step(step > 1) - 1));
+else
+    dt = diff(rec.t);
+    fprintf('  %.1f min, measured fs %.2f Hz, %d timing gaps (longest %.2f s)\n', ...
+            rec.t(end)/60, (numel(rec.t) - 1) / rec.t(end), sum(dt > 1.5 / fs), max([dt; 0]));
+end
 
 fig = figure('Name', name, 'NumberTitle', 'off', 'Position', [100 100 1400 300*numel(channels)]);
 rows = cell(numel(channels), 1);
