@@ -60,7 +60,7 @@ PLAN.md                   aims, decisions, status
    noise, mostly mains, was filtered out. Press a key in it to log an event (`t` touch,
    `w` water, `l` light on, `d` light off, space for anything else), ideally as the
    event starts. Press Esc or close the window to stop. Data are saved to disk every
-   10 s. Default gain is 8 (±562 mV). If the plot title says **RAILED**, lower it,
+   10 s, and the file is rewritten compactly when the recording ends. Default gain is 8 (±562 mV). If the plot title says **RAILED**, lower it,
    e.g. `'Gain', 4`.
 
    To test without hardware: `record_brainflow('test', 'Synthetic', true, 'Duration', 30)`.

@@ -272,6 +272,11 @@ finish();
             meta.fs_measured = NaN;
         end
         mf.meta = meta;
+        try
+            compact_recording(file);   % the file grew in 10-s pieces; rewrite it compactly
+        catch err_c
+            warning("Could not compact %s (data are safe, just large): %s", file, err_c.message);
+        end
         append_recording_log(cfg.log_file, file, meta, height(markers));
         if isvalid(fig), delete(fig); end
         fprintf('Saved %.1f s (%d samples, %d markers, measured fs %.2f Hz) to\n  %s\n', ...
