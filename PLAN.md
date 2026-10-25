@@ -43,4 +43,8 @@ are actually measuring, and eventually turn them into sound in Ableton.
 - [x] BrainFlow pipeline tested with the synthetic board
 - [x] First test with the Cyton (COM5): wet tissue control (see notes)
 - [x] Key-press markers work live
-- [ ] First pothos recording
+- [x] First pothos recording, bottom watering after 1 week dry
+      (notes/2026-10-25_watering_analysis.md): potential fell ~1 mV below its trend
+      3–23 min after watering, slope reversed; single run, no control yet
+- [ ] Sham-watering and no-plant controls; repeat watering
+- [ ] Recorder: compact the .mat at the end (174247 is 1.6 GB for 104 min)
