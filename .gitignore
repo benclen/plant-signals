@@ -1,0 +1,18 @@
+# Raw recordings can get large; decide later whether to track them
+data/raw/
+
+# Generated outputs
+results/
+figures/output/
+
+# Third-party code (install per README)
+code/helpers/external/
+
+# MATLAB
+*.asv
+*.m~
+slprj/
+
+# OS
+Thumbs.db
+.DS_Store
