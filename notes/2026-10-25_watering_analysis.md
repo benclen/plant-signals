@@ -24,19 +24,23 @@ Code: `code/analysis/analyse_watering.m` (run `config` first). Figures and numbe
    reaching −1.75 mV at +20 min, then recovers over about an hour and ends slightly above.
    A plain linear trend from the last 20 min of baseline gives the same picture
    (−0.76 mV vs ±0.06 mV baseline wobble). → `fig2_trend_departure.png`
-2. **The direction of drift reversed.** The 10-min slope was positive in every window
-   before watering (+0.001 to +0.137 mV/min across both recordings). It was negative
-   only after watering, for windows centred 38–58 min (lowest −0.077 mV/min).
-   → `fig3_slope_fluctuations.png`
+2. **The direction of drift reversed.** Before watering the 10-min slope was positive
+   or flat in every window (−0.002 to +0.137 mV/min across both recordings, with the
+   15.5-min step removed). It was clearly negative only after watering, for windows
+   centred 1–21 min after it (lowest −0.077 mV/min). → `fig3_slope.png`
 3. **No instant response.** The pours themselves moved the potential by only tens of µV.
    The decline starts within a few minutes after watering, with wave-like bumps every
    2–3 min on the way down. → `fig4_watering_zoom.png`
-4. **Slow fluctuations grew.** Trend removed, windows with big steps excluded:
-   20–100 s fluctuations went from 11 µV rms (baseline) to 26–28 µV after watering,
-   rising from ~40 min. 100–500 s fluctuations went from 24 to 61–76 µV, but had
-   already started growing ~10 min before watering, so that change can't be tied to
-   watering. Faster 2–20 s fluctuations were unchanged (3.4 → 3.8 µV) until the last
-   ~30 min (5.9 µV), when small rapid rises became frequent.
+4. **Slow fluctuations grew, but steadily through the whole session, not because of
+   watering.** First pass (windows containing the two big steps dropped) suggested a
+   ~2× jump after watering. Revised analysis: both steps (15.5 min, +0.34 mV; 56.4 min,
+   −0.21 mV) subtracted, so no windows are lost, and the earlier recording added as
+   extra baseline. 20–100 s wobble, median of 5-min chunks: 4.3 µV (earlier recording)
+   → 9.2 (baseline) → 16.5 (0–30 min after) → 23.6 µV (30–67 min after). It was
+   already growing ×1.7 per 30 min before watering; after watering it sits at 0.9×
+   that projection, within the pre-watering scatter (0.5–1.6×). Same for 2–20 s and
+   100–500 s (1.1× and 1.3×). Cause unknown: electrode/leaf contact changing, time of
+   day, or the plant. → `fig5_fluctuations.png`
 5. **Your presence shows up in mains, not in the slow signal.** Mains pickup collapsed
    while you watered (you touching/near the plant) and is a good "someone is nearby"
    detector. The one big disturbance-linked step (+0.3 mV at 15.5 min) was removed for

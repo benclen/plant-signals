@@ -15,10 +15,12 @@
 %   3. Trend: a settling curve V = a + b*exp(-t/tau) is fitted to all pre-watering data
 %      from both recordings on one clock; the departure from it is the effect estimate.
 %      A linear trend over the last 20 min of baseline is the simpler alternative.
-%   4. Local slope and fluctuation size (detrended, by timescale) in sliding 10-min
-%      windows; windows containing the two large steps (15.5, 56.4 min) are excluded.
+%   4. Local slope in sliding 10-min windows, both recordings.
+%   5. Fluctuation size by timescale (2-20, 20-100, 100-500 s), both recordings, with
+%      the two large steps (15.5, 56.4 min) subtracted. Compared with the growth
+%      projected from before watering.
 %
-% Outputs: results/watering/fig1-4 (.png) and stats.txt.
+% Outputs: results/watering/fig1-5 (.png) and stats.txt.
 
 config;
 out_dir = fullfile(cfg.results, 'watering');
@@ -55,8 +57,6 @@ clear x xn xb xm
 dist = abs(rmains - movmedian(rmains, 301)) > 0.05 * movmedian(rmains, 301) | ...
        r540 > 2 * movmedian(r540, 301);
 fprintf('Disturbed seconds: %.1f%%\n', 100 * mean(dist));
-yc = m1;
-yc(dist) = interp1(find(~dist), m1(~dist), find(dist), 'linear', 'extrap');
 
 %% 3. Trend across both recordings
 e   = load_recording(fullfile(cfg.raw, '2026-10-25', '165245_pothos_bottom_water.mat'));
@@ -93,28 +93,60 @@ resl = mc/1000 - polyval(pl, tw);
 fprintf('Linear-trend alternative: 3-23 min after %.2f mV (baseline SD of 1-min means %.2f)\n', ...
         mean(resl(kE)), std(movmean(resl(kl), 60)));
 
-%% 4. Sliding 10-min windows: slope and fluctuation size
-W = 600;   starts = 1:60:N1-W+1;   tc = (starts' + W/2) / 60;
-bands = [0.002 0.01; 0.01 0.05; 0.05 0.5];   band_names = {'100-500 s', '20-100 s', '2-20 s'};
-slope = nan(numel(starts), 1);   bp = nan(numel(starts), 3);
-big_steps = [15.47 56.41];
-for i = 1:numel(starts)
-    seg = yc(starts(i):starts(i)+W-1);
-    q = polyfit((1:W)', seg, 1);   slope(i) = q(1) * 60 / 1000;     % mV/min
-    if any(big_steps > starts(i)/60 & big_steps < (starts(i)+W)/60), continue; end
-    [pxx, f] = pwelch(detrend(seg), hann(300), 150, 600, 1);
-    for k = 1:3, bp(i, k) = sqrt(bandpower(pxx, f, bands(k, :), 'psd')); end
-end
-sl_e = arrayfun(@(i) polyfit((1:W)', me(i:i+W-1), 1) * [60/1000; 0], 1:60:ne-W);
+%% 4. Local slope in sliding 10-min windows (both recordings)
+W = 600;
+slope_win = @(v) arrayfun(@(i) polyfit((1:W)', v(i:i+W-1), 1) * [60/1000; 0], (1:60:numel(v)-W+1)');
+sl_w = slope_win(mc);   tc_w = off + ((1:60:N1-W+1)' + W/2) / 60;   % shared clock
+sl_e = slope_win(me);   tc_e = ((1:60:ne-W+1)' + W/2) / 60;
 fprintf('10-min slopes, earlier recording: %+.3f to %+.3f mV/min\n', min(sl_e), max(sl_e));
 fprintf('10-min slopes, baseline: %+.3f to %+.3f | after watering: min %+.3f mV/min\n', ...
-        min(slope(tc < w0 - 5)), max(slope(tc < w0 - 5)), min(slope(tc > w1)));
-neg = tc > w1 & slope < 0;
-fprintf('Negative-slope windows after watering: centres %.1f-%.1f min\n', min(tc(neg)), max(tc(neg(1:find(tc > 60, 1)))));
-grp = {tc > 5 & tc < w0 - 5, tc > w1 + 5 & tc < 70, tc >= 70};
+        min(sl_w(tc_w < W0 - 5)), max(sl_w(tc_w < W0 - 5)), min(sl_w(tc_w > W1)));
+neg = tc_w > W1 & tc_w < W1 + 30 & sl_w < 0;
+fprintf('Negative-slope windows after watering: centres %.1f-%.1f min after watering\n', ...
+        min(tc_w(neg)) - W1, max(tc_w(neg)) - W1);
+
+%% 5. Fluctuation size by timescale (both recordings)
+% Both large steps (15.5 and 56.4 min) are subtracted so every window can be used
+% (a step looks like a huge fluctuation at every timescale). Each recording is
+% band-pass filtered separately; 5 min at each recording's ends are left out of the
+% statistics (filter edge effects). Size = rms in 5-min chunks.
+ys = m1;
+for t_step = [15.47 56.42]
+    j = find(abs(t1 - t_step) < 0.01, 1);
+    [~, jj] = max(abs(diff(ys(j-3:j+3))));   j = j - 3 + jj;
+    ys(j:end) = ys(j:end) - (mean(ys(j+1:j+5)) - mean(ys(j-5:j-1)));
+end
+ys(dist) = interp1(find(~dist), ys(~dist), find(dist), 'linear', 'extrap');
+bands = [0.05 0.45; 0.01 0.05; 0.002 0.01];   band_names = {'2-20 s', '20-100 s', '100-500 s'};
+Fe = zeros(ne, 3);   Fw = zeros(N1, 3);
 for k = 1:3
-    fprintf('Fluctuation %-9s baseline %5.1f | 42-70 min %5.1f | 70+ min %5.1f uV rms\n', band_names{k}, ...
-            median(bp(grp{1}, k), 'omitnan'), median(bp(grp{2}, k), 'omitnan'), median(bp(grp{3}, k), 'omitnan'));
+    [z, pp, g] = butter(2, bands(k, :) / 0.5);   [sos, g] = zp2sos(z, pp, g);
+    Fe(:, k) = filtfilt(sos, g, detrend(me));
+    Fw(:, k) = filtfilt(sos, g, detrend(ys));
+end
+edge = 5;   ch = 300;
+per_names = {'earlier recording', 'baseline', '0-30 min after', '30-67 min after'};
+per_def = {{te, Fe, te(1) + edge, te(end) - edge}, {tw, Fw, tw(1) + edge, W0 - 0.5}, ...
+           {tw, Fw, W1 + 0.5, W1 + 30},            {tw, Fw, W1 + 30, tw(end) - edge}};
+R = cell(4, 1);   Rt = cell(4, 1);
+for q = 1:4
+    [T, F, ta, tb] = per_def{q}{:};
+    s = find(T >= ta, 1):ch:find(T <= tb, 1, 'last') - ch + 1;
+    R{q}  = cell2mat(arrayfun(@(i) sqrt(mean(F(i:i+ch-1, :).^2)), s', 'UniformOutput', false));
+    Rt{q} = T(s + ch/2);
+    fprintf('Fluctuation size, %-17s (%d chunks): %s %.1f | %s %.1f | %s %.1f uV rms\n', per_names{q}, ...
+            numel(s), band_names{1}, median(R{q}(:, 1)), band_names{2}, median(R{q}(:, 2)), ...
+            band_names{3}, median(R{q}(:, 3)));
+end
+% does watering add anything beyond the steady growth seen before it?
+Tpre = [Rt{1}; Rt{2}];   Tpost = [Rt{3}; Rt{4}];   growth = zeros(3, 2);
+for k = 1:3
+    Rpre = [R{1}(:, k); R{2}(:, k)];   Rpost = [R{3}(:, k); R{4}(:, k)];
+    growth(k, :) = polyfit(Tpre, log(Rpre), 1);
+    ratio = Rpost ./ exp(polyval(growth(k, :), Tpost));
+    spread = Rpre ./ exp(polyval(growth(k, :), Tpre));
+    fprintf('  %-9s grew x%.2f per 30 min before watering; after: median %.2f x the projection (pre-watering scatter %.2f-%.2f)\n', ...
+            band_names{k}, exp(growth(k, 1) * 30), median(ratio), min(spread), max(spread));
 end
 fprintf('Mains (disturbance-free median): baseline %.0f, after watering %.0f uV rms\n', ...
         median(rmains(~dist & t1 < w0)), median(rmains(~dist & t1 > w1 + 5)));
@@ -166,21 +198,75 @@ title(ax2, sprintf('Departure from the trend: %.1f mV below it 3-23 min after wa
 linkaxes([ax ax2], 'x'); xlim(ax, [0 tw(end)]);
 exportgraphics(f2, fullfile(out_dir, 'fig2_trend_departure.png'), 'Resolution', 130);
 
-% Fig 3: slope and fluctuation size over time
-f3 = figure('Visible', 'off', 'Position', [40 40 1400 750], 'Color', 'w');
-tiledlayout(2, 1, 'TileSpacing', 'compact', 'Padding', 'compact');
-ax = nexttile; hold(ax, 'on');
-plot(ax, tc, slope, 'Color', col.blue, 'LineWidth', 1.8); yline(ax, 0, 'Color', col.ink2);
-shade(ax, w0, w1); tidy(ax); ylabel(ax, 'mV/min');
-title(ax, 'Local slope (10-min windows, plotted at window centre): only negative after watering');
-ax2 = nexttile; hold(ax2, 'on');
-cl = {col.ink2, col.blue, col.orange};
-for k = 1:3, plot(ax2, tc, bp(:, k), 'Color', cl{k}, 'LineWidth', 1.8); end
-shade(ax2, w0, w1); tidy(ax2); ylabel(ax2, '\muV rms'); xlabel(ax2, 'minutes');
-legend(ax2, strcat(band_names, ' fluctuations'), 'Box', 'off', 'Location', 'northwest');
-title(ax2, 'Fluctuation size by timescale (trend removed; gaps = windows with a large step)');
-linkaxes([ax ax2], 'x'); xlim(ax, [0 t1(end)]);
-exportgraphics(f3, fullfile(out_dir, 'fig3_slope_fluctuations.png'), 'Resolution', 130);
+% Fig 3: local slope, both recordings
+f3 = figure('Visible', 'off', 'Position', [40 40 1400 450], 'Color', 'w');
+ax = axes(f3); hold(ax, 'on');
+plot(ax, tc_e, sl_e, 'Color', col.ink2, 'LineWidth', 1.8);
+plot(ax, tc_w, sl_w, 'Color', col.blue, 'LineWidth', 1.8);
+yline(ax, 0, 'Color', col.ink2, 'HandleVisibility', 'off');
+shade(ax, W0, W1); tidy(ax); ylabel(ax, 'mV/min'); xlabel(ax, 'minutes since 16:52');
+legend(ax, {'earlier recording', 'watering recording'}, 'Box', 'off', 'Location', 'northeast');
+title(ax, 'Local slope (10-min windows, at window centre): clearly negative only in the ~20 min after watering');
+xlim(ax, [0 tw(end)]);
+exportgraphics(f3, fullfile(out_dir, 'fig3_slope.png'), 'Resolution', 130);
+
+% Fig 5: fluctuations, four views
+per_col = {col.grey, col.ink2, col.blue, col.orange};
+f5 = figure('Visible', 'off', 'Position', [40 40 1500 1050], 'Color', 'w');
+tl = tiledlayout(3, 2, 'TileSpacing', 'compact', 'Padding', 'compact');
+% (a) the 20-100 s wobble itself
+ax = nexttile(tl, [1 2]); hold(ax, 'on');
+ke = te > te(1) + edge & te < te(end) - edge;   kw = tw > tw(1) + edge & tw < tw(end) - edge;
+plot(ax, te(ke), Fe(ke, 2), 'Color', col.ink2, 'LineWidth', 0.8);
+plot(ax, tw(kw), Fw(kw, 2), 'Color', col.blue, 'LineWidth', 0.8);
+shade(ax, W0, W1); tidy(ax); xlim(ax, [0 tw(end)]); ylabel(ax, '\muV'); xlabel(ax, 'minutes since 16:52');
+title(ax, 'The 20-100 s wobble itself (band-pass filtered; steps removed): it grows through the whole session');
+legend(ax, {'earlier recording', 'watering recording'}, 'Box', 'off', 'Location', 'northwest');
+% (b) size over time vs the growth projected from before watering
+ax = nexttile(tl); hold(ax, 'on');
+mk = {'o', 's', '^'};   bcol = {col.orange, col.blue, col.ink2};
+tt = linspace(0, tw(end), 200);
+for k = 1:3
+    for q = 1:4
+        plot(ax, Rt{q}, R{q}(:, k), mk{k}, 'MarkerSize', 7, 'MarkerFaceColor', bcol{k}, ...
+             'MarkerEdgeColor', 'w', 'HandleVisibility', 'off');
+    end
+    plot(ax, tt, exp(polyval(growth(k, :), tt)), '--', 'Color', bcol{k}, 'LineWidth', 1.5);
+end
+shade(ax, W0, W1); tidy(ax); set(ax, 'YScale', 'log'); xlim(ax, [0 tw(end)]);
+ylabel(ax, '\muV rms'); xlabel(ax, 'minutes since 16:52');
+legend(ax, band_names, 'Box', 'off', 'Location', 'southeast', 'Orientation', 'horizontal');
+title(ax, {'Size per 5-min chunk; dashed = growth before watering, projected', ...
+           'After watering: about what the earlier growth predicts'});
+% (c) bars per period
+ax = nexttile(tl); hold(ax, 'on');
+med = cell2mat(cellfun(@(r) median(r, 1), R, 'UniformOutput', false));   % 4 periods x 3 bands
+hb = bar(ax, 1:3, med', 'grouped', 'EdgeColor', 'none', 'BarWidth', 0.85);
+for q = 1:4
+    hb(q).FaceColor = per_col{q};
+    xq = hb(q).XEndPoints;
+    for k = 1:3
+        plot(ax, repmat(xq(k), size(R{q}, 1), 1), R{q}(:, k), 'o', 'MarkerSize', 4, ...
+             'MarkerFaceColor', 'w', 'MarkerEdgeColor', col.ink2, 'HandleVisibility', 'off');
+    end
+end
+tidy(ax); set(ax, 'XTick', 1:3, 'XTickLabel', strcat(band_names, ' wobble'), 'XGrid', 'off');
+ylabel(ax, '\muV rms');
+legend(ax, per_names, 'Box', 'off', 'Location', 'northwest');
+title(ax, {'Wobble size by period', 'bar = median, dots = 5-min chunks'});
+% (d) spectra by period
+ax = nexttile(tl, [1 2]); hold(ax, 'on');
+segs = {me(te > te(1) + 1), ys(tw < W0 - 0.5), ys(tw > W1 + 0.5 & tw < W1 + 30), ys(tw > W1 + 30)};
+for q = 1:4
+    [pxx, f] = pwelch(detrend(segs{q}), hann(600), 300, 1200, 1);
+    k = f >= 1/600 & f <= 0.5;
+    plot(ax, 1 ./ f(k), sqrt(pxx(k)), 'Color', per_col{q}, 'LineWidth', 1.8);
+end
+tidy(ax); set(ax, 'XScale', 'log', 'YScale', 'log', 'XDir', 'reverse', 'XTick', [2 5 10 20 50 100 200 500]);
+xlabel(ax, 'period (s)'); ylabel(ax, 'amplitude (\muV/\surdHz)');
+legend(ax, per_names, 'Box', 'off', 'Location', 'northeast');
+title(ax, 'Amplitude spectra (steps removed, trend removed): slow wobble rises period by period');
+exportgraphics(f5, fullfile(out_dir, 'fig5_fluctuations.png'), 'Resolution', 130);
 
 % Fig 4: zoom around watering
 f4 = figure('Visible', 'off', 'Position', [40 40 1400 700], 'Color', 'w');
