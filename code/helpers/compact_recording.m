@@ -14,7 +14,7 @@ s = load(file);
 tmp = strrep(file, '.mat', '_compacting.mat');
 save(tmp, '-struct', 's', '-v7.3');
 check = load(tmp);
-if ~isequal(s.data, check.data) || ~isequal(s.t_stamp, check.t_stamp)
+if ~isequaln(s, check)   % every variable, including markers and meta
     delete(tmp);
     warning('compact_recording: copy did not match, original kept: %s', file);
     return
