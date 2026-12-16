@@ -13,7 +13,8 @@ cfg.log_file = fullfile(cfg.root, 'data', 'recording_log.csv');
 cfg.results  = fullfile(cfg.root, 'results');
 cfg.figures  = fullfile(cfg.root, 'figures', 'output');
 
-% BrainFlow MATLAB binding (main recording route, record_brainflow.m)
+% BrainFlow MATLAB binding (main recording route, record_brainflow.m).
+% EDIT THIS to wherever the binding lives on your machine.
 cfg.brainflow_path = fullfile(getenv('USERPROFILE'), ...
     'OneDrive - King''s College London', 'Documents', 'MATLAB', 'AddOns', 'brainflow');
 

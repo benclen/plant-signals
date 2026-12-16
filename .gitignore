@@ -1,5 +1,8 @@
-# Raw recordings can get large; decide later whether to track them
-data/raw/
+# Raw recordings can get large: only the two watering recordings are tracked
+data/raw/**
+!data/raw/2026-10-25/
+!data/raw/2026-10-25/165245_pothos_bottom_water.mat
+!data/raw/2026-10-25/174247_pothos_bottom_water.mat
 
 # Generated outputs
 results/
